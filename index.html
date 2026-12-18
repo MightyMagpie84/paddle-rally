@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paddle Rally</title>
+<meta name="claude:search" content="Paddle Rally is an arcade paddle-and-ball game played in the browser. Move a paddle along the bottom of the screen with the keyboard, mouse or touch to keep a bouncing ball from reaching the floor, while the ball speeds up every 30 seconds through 10 speeds. Points per hit rise with each speed, and a top-10 high score table is kept in the browser. Styled as a glowing arcade cabinet in deep cherry with a mint paddle and a golden ball.">
+<style>
+:root{color-scheme:dark;--bg:#2a0d1c;--cab:#6b1a35;--ink:#fff3e4;--acc:#ffcc3d;--mint:#4fe3b4;--field:#140a17}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+h1{font-size:clamp(24px,4.5vw,40px);line-height:1.05;margin:0;color:var(--acc);text-shadow:0 0 18px rgba(255,204,61,.45)}
+#cab{background:var(--cab);padding:clamp(8px,1.5vw,16px);border-radius:24px;box-shadow:0 0 0 3px #8e2a4c,0 18px 50px rgba(0,0,0,.55)}
+#wrap{position:relative;width:min(calc(100vw - 52px),calc((100vh - 150px)*4/3));aspect-ratio:4/3}
+canvas{display:block;width:100%;height:100%;border-radius:12px;touch-action:none;background:var(--field);cursor:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;padding:4%;background:rgba(20,10,23,.84);border-radius:12px;gap:clamp(6px,1.6vw,14px);overflow:auto}
+.ov[hidden]{display:none}
+.big{font-size:clamp(28px,6vw,54px);font-weight:800;line-height:1.05;margin:0;color:var(--acc)}
+.ov p{margin:0;max-width:44ch}
+.small{font-size:13px;opacity:.8}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 24px;border-radius:999px;border:0;background:var(--acc);color:#2a0d1c;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+button:hover{filter:brightness(1.1)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+input{font:inherit;font-size:18px;padding:10px 14px;border-radius:12px;border:2px solid var(--acc);background:#22101f;color:var(--ink);width:min(300px,90%);text-align:center}
+form{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+table{border-collapse:collapse;width:min(560px,100%);font-size:clamp(13px,2vw,16px)}
+th{font-size:13px;opacity:.75;font-weight:400;text-align:left;padding:2px 8px}
+td{padding:3px 8px;text-align:left;border-top:1px solid rgba(255,243,228,.12)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.me td{background:var(--acc);color:#2a0d1c;font-weight:700}
+.empty{opacity:.7}
+footer{font-size:13px;opacity:.8;margin-top:8px;text-align:center;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+footer button{min-height:32px;padding:2px 14px;font-size:13px}
+kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba(255,243,228,.14)}
+@media (max-height:520px){header{display:none}#wrap{width:min(calc(100vw - 52px),calc((100vh - 80px)*4/3))}}
+</style>
+</head>
+<body>
+<header><h1>Paddle Rally</h1></header>
+<div id="cab">
+  <div id="wrap">
+    <canvas id="cv" aria-label="Game field"></canvas>
+
+    <div class="ov" id="ovMenu">
+      <p class="big">Paddle Rally</p>
+      <p>Keep the ball off the floor. The pace picks up every 30 seconds &mdash; survive all 10 speeds to win.</p>
+      <p class="small">Each hit scores 1,000 points at speed 1, and 500 more for every speed after that (5,500 at speed 10).</p>
+      <div class="row"><button id="bPlay">Play</button><button class="alt" id="bScores1">High scores</button></div>
+    </div>
+
+    <div class="ov" id="ovPause" hidden>
+      <p class="big">Paused</p>
+      <div class="row"><button id="bResume">Resume</button><button class="alt" id="bQuit">Quit to menu</button></div>
+    </div>
+
+    <div class="ov" id="ovEnd" hidden>
+      <p class="big" id="endTitle">Game over</p>
+      <p id="endInfo"></p>
+      <form id="nameForm" autocomplete="off">
+        <label for="nameIn">Enter your name for the high score list</label>
+        <input id="nameIn" maxlength="15" placeholder="Player" spellcheck="false">
+        <button type="submit">Save score</button>
+      </form>
+    </div>
+
+    <div class="ov" id="ovScores" hidden>
+      <p class="big">High scores</p>
+      <p id="scoreMsg"></p>
+      <table>
+        <thead><tr><th class="n">#</th><th>Name</th><th class="n">Score</th><th class="n">Speed</th><th>Date</th></tr></thead>
+        <tbody id="scoreBody"></tbody>
+      </table>
+      <p class="small" id="storeNote"></p>
+      <div class="row"><button id="bAgain">Play again</button><button class="alt" id="bMenu">Menu</button></div>
+    </div>
+  </div>
+</div>
+<footer>
+  <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move &middot; mouse or finger drag works too &middot; <kbd>P</kbd> pause</span>
+  <button class="alt" id="bMute" aria-pressed="false">Sound on</button>
+</footer>
+
+<script>
+{
+  const W = 800, H = 600;
+  const LEVELS = 10, LEVEL_TIME = 30;
+  const KEY = 'paddleGame.highScores', NAME_KEY = 'paddleGame.lastName';
+  const speedFor = l => 260 * (1 + 0.18 * (l - 1));
+  const pointsFor = l => 1000 + 500 * (l - 1);
+  const $ = id => document.getElementById(id);
+  const fmt = n => Math.round(n).toLocaleString();
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const cv = $('cv'), ctx = cv.getContext('2d');
+
+  /* ---------- high score storage (this browser only) ---------- */
+  let memScores = [], storageOK = true;
+  function loadScores() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(s) ? s.filter(e => e && typeof e.score === 'number') : [];
+    } catch (e) { storageOK = false; return memScores.slice(); }
+  }
+  function saveScores(list) {
+    memScores = list;
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { storageOK = false; }
+  }
+  function addScore(entry) {
+    const list = loadScores().concat(entry).sort((a, b) => b.score - a.score).slice(0, 10);
+    saveScores(list);
+    return list.indexOf(entry);
+  }
+  function getLastName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
+  function setLastName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
+
+  /* ---------- sound ---------- */
+  let ac = null, muted = false;
+  function tone(f, d = 0.08, type = 'square', vol = 0.05) {
+    if (muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(ac.destination);
+      o.start(t); o.stop(t + d);
+    } catch (e) {}
+  }
+  const sfx = {
+    hit: () => tone(520 + G.level * 40, 0.07),
+    wall: () => tone(300, 0.04, 'triangle', 0.04),
+    up: () => { tone(660, 0.1); setTimeout(() => tone(880, 0.14), 110); },
+    lose: () => { tone(220, 0.25, 'sawtooth'); setTimeout(() => tone(140, 0.4, 'sawtooth'), 220); },
+    win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.18), i * 140))
+  };
+
+  /* ---------- game state ---------- */
+  const G = {
+    mode: 'menu', prev: null, score: 0, level: 1, levelT: 0, hits: 0, ready: 0, banner: 0, auto: false,
+    paddle: { x: W / 2, y: H - 40, w: 120, h: 14 },
+    ball: { x: W / 2, y: 200, vx: 120, vy: 220, r: 9 },
+    trail: [], pops: []
+  };
+  const keys = { left: false, right: false };
+
+  function aimBall(downward) {
+    const b = G.ball, a = (Math.random() * 40 - 20) * Math.PI / 180, s = speedFor(G.level);
+    b.vx = Math.sin(a) * s; b.vy = (downward ? 1 : -1) * Math.cos(a) * s;
+  }
+
+  function show(id) {
+    for (const o of ['ovMenu', 'ovPause', 'ovEnd', 'ovScores']) $(o).hidden = o !== id;
+  }
+
+  function startGame() {
+    tone(0, 0.001); // unlock audio on this click/keypress
+    Object.assign(G, { mode: 'ready', score: 0, level: 1, levelT: 0, hits: 0, ready: 2, banner: 0, trail: [], pops: [] });
+    G.paddle.x = W / 2;
+    Object.assign(G.ball, { x: W / 2, y: 160 });
+    aimBall(true);
+    show(null);
+    cv.focus();
+  }
+
+  function pause() {
+    if (G.mode !== 'play' && G.mode !== 'ready') return;
+    G.prev = G.mode; G.mode = 'paused'; show('ovPause'); $('bResume').focus();
+  }
+  function resume() {
+    if (G.mode !== 'paused') return;
+    G.mode = G.prev || 'play'; show(null); cv.focus();
+  }
+
+  function endGame(won) {
+    G.mode = won ? 'win' : 'over';
+    won ? sfx.win() : sfx.lose();
+    $('endTitle').textContent = won ? 'You win!' : 'Game over';
+    $('endInfo').textContent = (won ? 'You survived all 10 speeds. ' : 'You reached speed ' + G.level + '. ') +
+      'Final score: ' + fmt(G.score) + ' (' + G.hits + ' hit' + (G.hits === 1 ? '' : 's') + ').';
+    $('nameIn').value = getLastName();
+    show('ovEnd');
+    setTimeout(() => $('nameIn').focus(), 50);
+  }
+
+  function renderScores(highlight, msg) {
+    const list = loadScores();
+    const body = $('scoreBody');
+    body.textContent = '';
+    if (!list.length) {
+      const tr = body.insertRow(), td = tr.insertCell();
+      td.colSpan = 5; td.className = 'empty'; td.textContent = 'No scores yet. Be the first!';
+    }
+    list.forEach((e, i) => {
+      const tr = body.insertRow();
+      if (i === highlight) tr.className = 'me';
+      const cells = [i + 1, e.name, fmt(e.score), e.won ? '10 ★' : e.level, e.date ? new Date(e.date).toLocaleDateString() : ''];
+      cells.forEach((c, j) => { const td = tr.insertCell(); td.textContent = c; if (j === 0 || j === 2 || j === 3) td.className = 'n'; });
+    });
+    $('scoreMsg').textContent = msg || 'Top 10 scores on this browser';
+    $('storeNote').textContent = storageOK ? '' : 'Your browser is blocking storage, so scores will be lost when this page closes.';
+    show('ovScores');
+    $('bAgain').focus();
+  }
+
+  $('nameForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (G.mode !== 'over' && G.mode !== 'win') return;
+    const name = ($('nameIn').value.trim() || 'Player').slice(0, 15);
+    setLastName(name);
+    const entry = { name, score: G.score, level: G.level, won: G.mode === 'win', date: Date.now() };
+    const rank = addScore(entry);
+    G.mode = 'scores';
+    renderScores(rank, rank < 0 ? 'Not in the top 10 this time. Keep trying!' : 'Nice one, ' + name + '! You placed #' + (rank + 1) + '.');
+  });
+
+  $('bPlay').onclick = startGame;
+  $('bAgain').onclick = startGame;
+  $('bScores1').onclick = () => { G.mode = 'scores'; renderScores(-1); };
+  $('bMenu').onclick = () => { G.mode = 'menu'; show('ovMenu'); $('bPlay').focus(); };
+  $('bResume').onclick = resume;
+  $('bQuit').onclick = () => { G.mode = 'menu'; show('ovMenu'); };
+  $('bMute').onclick = () => {
+    muted = !muted;
+    $('bMute').textContent = muted ? 'Sound off' : 'Sound on';
+    $('bMute').setAttribute('aria-pressed', muted);
+  };
+
+  /* ---------- input ---------- */
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
+    else if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
+    else if (k === 'p' || k === 'escape') { G.mode === 'paused' ? resume() : pause(); }
+    else if (k === ' ' && (G.mode === 'play' || G.mode === 'ready' || G.mode === 'paused')) {
+      e.preventDefault(); G.mode === 'paused' ? resume() : pause();
+    }
+    else if (k === 'm') $('bMute').click();
+    else if (k === 'enter' && G.mode === 'menu' && e.target.tagName !== 'BUTTON') startGame();
+  });
+  addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = false;
+    if (k === 'arrowright' || k === 'd') keys.right = false;
+  });
+  addEventListener('blur', () => { keys.left = keys.right = false; pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  function pointerTo(e) {
+    const r = cv.getBoundingClientRect();
+    G.paddle.x = clamp((e.clientX - r.left) / r.width * W, G.paddle.w / 2, W - G.paddle.w / 2);
+  }
+  cv.addEventListener('pointermove', e => { if (G.mode === 'play' || G.mode === 'ready') pointerTo(e); });
+  cv.addEventListener('pointerdown', e => {
+    if (G.mode === 'play' || G.mode === 'ready') { pointerTo(e); cv.setPointerCapture?.(e.pointerId); }
+  });
+
+  /* ---------- simulation ---------- */
+  function stepBall(dt, demo) {
+    const b = G.ball, p = G.paddle, sp = speedFor(demo ? 3 : G.level);
+    const m = Math.hypot(b.vx, b.vy) || 1;
+    b.vx = b.vx / m * sp; b.vy = b.vy / m * sp;
+    const n = Math.max(1, Math.ceil(sp * dt / 5)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      b.x += b.vx * h; b.y += b.vy * h;
+      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); demo || sfx.wall(); }
+      if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); demo || sfx.wall(); }
+      if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); demo || sfx.wall(); }
+      if (b.vy > 0 && b.y + b.r >= p.y && b.y - b.r <= p.y + p.h &&
+          b.x >= p.x - p.w / 2 - b.r && b.x <= p.x + p.w / 2 + b.r) {
+        const rel = clamp((b.x - p.x) / (p.w / 2), -1, 1), a = rel * 60 * Math.PI / 180;
+        b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp; b.y = p.y - b.r;
+        if (!demo) {
+          const pts = pointsFor(G.level);
+          G.score += pts; G.hits++;
+          G.pops.push({ x: b.x, y: p.y - 18, t: 0, text: '+' + fmt(pts) });
+          sfx.hit();
+        }
+      }
+      if (b.y + b.r >= H) {
+        if (demo) { b.y = H - b.r; b.vy = -Math.abs(b.vy); }
+        else { b.y = H - b.r; endGame(false); return; }
+      }
+    }
+  }
+
+  function update(dt) {
+    const p = G.paddle, b = G.ball;
+    if (G.mode === 'menu' || G.mode === 'scores') {
+      p.x += (clamp(b.x, p.w / 2, W - p.w / 2) - p.x) * Math.min(1, dt * 6);
+      stepBall(dt, true);
+    } else if (G.mode === 'ready' || G.mode === 'play') {
+      const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (dir) p.x += dir * (760 + G.level * 30) * dt;
+      if (G.auto) p.x = b.x;
+      p.x = clamp(p.x, p.w / 2, W - p.w / 2);
+      if (G.mode === 'ready') {
+        G.ready -= dt;
+        if (G.ready <= 0) G.mode = 'play';
+      } else {
+        G.levelT += dt;
+        if (G.levelT >= LEVEL_TIME) {
+          if (G.level >= LEVELS) { G.levelT = LEVEL_TIME; endGame(true); return; }
+          G.level++; G.levelT -= LEVEL_TIME; G.banner = 2; sfx.up();
+        }
+        stepBall(dt, false);
+      }
+    }
+    if (G.mode !== 'paused') {
+      G.banner = Math.max(0, G.banner - dt);
+      G.pops = G.pops.filter(q => (q.t += dt) < 0.9);
+      G.trail.push({ x: b.x, y: b.y });
+      if (G.trail.length > 10) G.trail.shift();
+    }
+  }
+
+  /* ---------- drawing ---------- */
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  const FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif';
+
+  function draw() {
+    const s = cv.width / W;
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    ctx.fillStyle = '#140a17'; ctx.fillRect(0, 0, W, H);
+
+    // dotted backdrop
+    ctx.fillStyle = 'rgba(255,243,228,.06)';
+    for (let x = 20; x < W; x += 40) for (let y = 60; y < H - 60; y += 40) ctx.fillRect(x, y, 2, 2);
+
+    // danger floor
+    const fl = ctx.createLinearGradient(0, H - 26, 0, H);
+    fl.addColorStop(0, 'rgba(255,70,90,0)'); fl.addColorStop(1, 'rgba(255,70,90,.45)');
+    ctx.fillStyle = fl; ctx.fillRect(0, H - 26, W, 26);
+    ctx.fillStyle = '#ff4a5e'; ctx.fillRect(0, H - 3, W, 3);
+
+    const playing = G.mode !== 'menu' && G.mode !== 'scores';
+
+    // HUD
+    if (playing) {
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255,243,228,.6)'; ctx.font = '14px ' + FONT; ctx.textAlign = 'left';
+      ctx.fillText('SCORE', 20, 20);
+      ctx.fillStyle = '#ffcc3d'; ctx.font = 'bold 26px ' + FONT;
+      ctx.fillText(fmt(G.score), 20, 44);
+      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,243,228,.6)'; ctx.font = '14px ' + FONT;
+      ctx.fillText(G.level < LEVELS ? 'NEXT SPEED IN' : 'SURVIVE TO WIN', W - 20, 20);
+      ctx.fillStyle = '#fff3e4'; ctx.font = 'bold 26px ' + FONT;
+      ctx.fillText(Math.ceil(LEVEL_TIME - G.levelT) + 's', W - 20, 44);
+      ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,243,228,.6)'; ctx.font = '14px ' + FONT;
+      ctx.fillText('SPEED ' + G.level + ' OF 10  ·  ' + fmt(pointsFor(G.level)) + ' PER HIT', W / 2, 20);
+      for (let i = 0; i < LEVELS; i++) {
+        const x = W / 2 - 135 + i * 30;
+        ctx.fillStyle = i < G.level ? (i === G.level - 1 ? '#ffcc3d' : '#4fe3b4') : 'rgba(255,243,228,.15)';
+        rr(x, 36, 24, 14, 4); ctx.fill();
+      }
+      // level progress bar
+      ctx.fillStyle = 'rgba(255,243,228,.1)'; ctx.fillRect(0, 62, W, 3);
+      ctx.fillStyle = '#4fe3b4'; ctx.fillRect(0, 62, W * (G.levelT / LEVEL_TIME), 3);
+    }
+
+    // trail + ball
+    const b = G.ball;
+    G.trail.forEach((t, i) => {
+      ctx.fillStyle = 'rgba(255,204,61,' + (i / G.trail.length * 0.35) + ')';
+      ctx.beginPath(); ctx.arc(t.x, t.y, b.r * (0.4 + 0.6 * i / G.trail.length), 0, 7); ctx.fill();
+    });
+    ctx.save();
+    ctx.shadowColor = '#ffcc3d'; ctx.shadowBlur = 22;
+    const bg = ctx.createRadialGradient(b.x - 3, b.y - 3, 1, b.x, b.y, b.r);
+    bg.addColorStop(0, '#fffbe8'); bg.addColorStop(1, '#ffc21a');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+    ctx.restore();
+
+    // paddle
+    const p = G.paddle;
+    ctx.save();
+    ctx.shadowColor = '#4fe3b4'; ctx.shadowBlur = 18;
+    const pg = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+    pg.addColorStop(0, '#9ff5d8'); pg.addColorStop(1, '#22b98a');
+    ctx.fillStyle = pg; rr(p.x - p.w / 2, p.y, p.w, p.h, 7); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; rr(p.x - p.w / 2 + 8, p.y + 2, p.w - 16, 3, 1.5); ctx.fill();
+
+    // score pops
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px ' + FONT;
+    G.pops.forEach(q => {
+      ctx.fillStyle = 'rgba(255,204,61,' + (1 - q.t / 0.9) + ')';
+      ctx.fillText(q.text, q.x, q.y - q.t * 50);
+    });
+
+    // banners
+    if (G.mode === 'ready') {
+      ctx.fillStyle = '#fff3e4'; ctx.font = 'bold 44px ' + FONT;
+      ctx.fillText('Get ready', W / 2, H / 2 - 20);
+      ctx.fillStyle = '#ffcc3d'; ctx.font = 'bold 64px ' + FONT;
+      ctx.fillText(Math.ceil(G.ready), W / 2, H / 2 + 44);
+    } else if (G.banner > 0) {
+      ctx.globalAlpha = Math.min(1, G.banner);
+      ctx.fillStyle = '#ffcc3d'; ctx.font = 'bold 52px ' + FONT;
+      ctx.fillText('SPEED UP!', W / 2, H / 2 - 20);
+      ctx.fillStyle = '#fff3e4'; ctx.font = 'bold 24px ' + FONT;
+      ctx.fillText('Speed ' + G.level + '  ·  ' + fmt(pointsFor(G.level)) + ' points per hit', W / 2, H / 2 + 26);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- sizing & loop ---------- */
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+    cv.width = w; cv.height = Math.round(w * H / W);
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(cv);
+  resize();
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  if (/[?&]debug\b/.test(location.search)) window.__game = { G, update, startGame, loadScores };
+}
+</script>
+</body>
+</html>
