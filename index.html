@@ -44,8 +44,12 @@ kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba
 @media (max-height:520px){header{display:none}#wrap{width:min(calc(100vw - 52px),calc((100vh - 80px)*4/3))}}
 body{touch-action:manipulation}
 #bPause{position:absolute;top:1.4%;right:1.2%;width:max(36px,5.5%);aspect-ratio:1;min-height:0;padding:0;border-radius:50%;background:rgba(255,243,228,.14);color:var(--ink);display:grid;place-items:center}
-#bPause[hidden]{display:none}
-#bPause svg{width:45%;height:45%}
+#bFsCorner{position:absolute;top:1.4%;right:1.2%;z-index:2;width:max(40px,6%);aspect-ratio:1;min-height:0;padding:0;border-radius:50%;background:var(--acc);color:#2a0d1c;display:grid;place-items:center}
+#bPause[hidden],#bFsCorner[hidden]{display:none}
+#bPause svg,#bFsCorner svg{width:50%;height:50%}
+#bFsCorner .ex,body.fs #bFsCorner .en{display:none}
+body.fs #bFsCorner .ex{display:inline}
+@media (max-width:560px){.ov{gap:8px;padding:3% 4%}.ov .small{display:none}.ov p{font-size:14px;line-height:1.35}.big{font-size:28px}.ov button{min-height:40px;padding:6px 16px}.row{gap:8px}}
 body.fs{padding:0}
 body.fs header,body.fs footer{display:none}
 body.fs #cab{padding:0;border-radius:0;box-shadow:none;background:none}
@@ -58,6 +62,7 @@ body.fs canvas,body.fs .ov{border-radius:0}
 <div id="cab">
   <div id="wrap">
     <canvas id="cv" aria-label="Game field"></canvas>
+    <button id="bFsCorner" aria-label="Full screen" title="Full screen"><svg class="en" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.5V1h2.5M6.5 1H9v2.5M9 6.5V9H6.5M3.5 9H1V6.5"/></svg><svg class="ex" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3.5 1v2.5H1M9 3.5H6.5V1M6.5 9V6.5H9M1 6.5h2.5V9"/></svg></button>
     <button id="bPause" aria-label="Pause" hidden><svg viewBox="0 0 10 10" fill="currentColor"><rect x="1.5" y="1" width="2.5" height="8" rx=".6"/><rect x="6" y="1" width="2.5" height="8" rx=".6"/></svg></button>
 
     <div class="ov" id="ovMenu">
@@ -276,7 +281,10 @@ body.fs canvas,body.fs .ov{border-radius:0}
   function syncFs() {
     const on = document.body.classList.contains('fs');
     fsBtns.forEach(b => b.textContent = on ? 'Exit full screen' : 'Full screen');
+    $('bFsCorner').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    $('bFsCorner').title = on ? 'Exit full screen' : 'Full screen';
   }
+  $('bFsCorner').onclick = () => setFs(!document.body.classList.contains('fs'));
   async function setFs(on) {
     document.body.classList.toggle('fs', on);
     syncFs();
@@ -482,6 +490,7 @@ body.fs canvas,body.fs .ov{border-radius:0}
     update(dt);
     const showPause = G.mode === 'play' || G.mode === 'ready';
     if ($('bPause').hidden === showPause) $('bPause').hidden = !showPause;
+    if ($('bFsCorner').hidden !== showPause) $('bFsCorner').hidden = showPause;
     draw();
     requestAnimationFrame(frame);
   }
