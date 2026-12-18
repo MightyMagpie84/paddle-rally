@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paddle Rally">
+<meta name="theme-color" content="#2a0d1c">
 <title>Paddle Rally</title>
 <meta name="claude:search" content="Paddle Rally is an arcade paddle-and-ball game played in the browser. Move a paddle along the bottom of the screen with the keyboard, mouse or touch to keep a bouncing ball from reaching the floor, while the ball speeds up every 30 seconds through 10 speeds. Points per hit rise with each speed, and a top-10 high score table is kept in the browser. Styled as a glowing arcade cabinet in deep cherry with a mint paddle and a golden ball.">
 <style>
@@ -37,6 +42,15 @@ footer{font-size:13px;opacity:.8;margin-top:8px;text-align:center;display:flex;g
 footer button{min-height:32px;padding:2px 14px;font-size:13px}
 kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba(255,243,228,.14)}
 @media (max-height:520px){header{display:none}#wrap{width:min(calc(100vw - 52px),calc((100vh - 80px)*4/3))}}
+body{touch-action:manipulation}
+#bPause{position:absolute;top:1.4%;right:1.2%;width:max(36px,5.5%);aspect-ratio:1;min-height:0;padding:0;border-radius:50%;background:rgba(255,243,228,.14);color:var(--ink);display:grid;place-items:center}
+#bPause[hidden]{display:none}
+#bPause svg{width:45%;height:45%}
+body.fs{padding:0}
+body.fs header,body.fs footer{display:none}
+body.fs #cab{padding:0;border-radius:0;box-shadow:none;background:none}
+body.fs #wrap{width:min(100vw,100vh*4/3);width:min(100vw,100dvh*4/3)}
+body.fs canvas,body.fs .ov{border-radius:0}
 </style>
 </head>
 <body>
@@ -44,17 +58,18 @@ kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba
 <div id="cab">
   <div id="wrap">
     <canvas id="cv" aria-label="Game field"></canvas>
+    <button id="bPause" aria-label="Pause" hidden><svg viewBox="0 0 10 10" fill="currentColor"><rect x="1.5" y="1" width="2.5" height="8" rx=".6"/><rect x="6" y="1" width="2.5" height="8" rx=".6"/></svg></button>
 
     <div class="ov" id="ovMenu">
       <p class="big">Paddle Rally</p>
       <p>Keep the ball off the floor. The pace picks up every 30 seconds &mdash; survive all 10 speeds to win.</p>
       <p class="small">Each hit scores 1,000 points at speed 1, and 500 more for every speed after that (5,500 at speed 10).</p>
-      <div class="row"><button id="bPlay">Play</button><button class="alt" id="bScores1">High scores</button></div>
+      <div class="row"><button id="bPlay">Play</button><button class="alt" id="bScores1">High scores</button><button class="alt fsBtn">Full screen</button></div>
     </div>
 
     <div class="ov" id="ovPause" hidden>
       <p class="big">Paused</p>
-      <div class="row"><button id="bResume">Resume</button><button class="alt" id="bQuit">Quit to menu</button></div>
+      <div class="row"><button id="bResume">Resume</button><button class="alt fsBtn">Full screen</button><button class="alt" id="bQuit">Quit to menu</button></div>
     </div>
 
     <div class="ov" id="ovEnd" hidden>
@@ -75,13 +90,14 @@ kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba
         <tbody id="scoreBody"></tbody>
       </table>
       <p class="small" id="storeNote"></p>
-      <div class="row"><button id="bAgain">Play again</button><button class="alt" id="bMenu">Menu</button></div>
+      <div class="row"><button id="bAgain">Play again</button><button class="alt" id="bMenu">Menu</button><button class="alt fsBtn">Full screen</button></div>
     </div>
   </div>
 </div>
 <footer>
-  <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move &middot; mouse or finger drag works too &middot; <kbd>P</kbd> pause</span>
+  <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move &middot; mouse or finger drag works too &middot; <kbd>P</kbd> pause &middot; <kbd>F</kbd> full screen</span>
   <button class="alt" id="bMute" aria-pressed="false">Sound on</button>
+  <button class="alt fsBtn">Full screen</button>
 </footer>
 
 <script>
@@ -250,6 +266,41 @@ kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba
     if (k === 'arrowright' || k === 'd') keys.right = false;
   });
   addEventListener('blur', () => { keys.left = keys.right = false; pause(); });
+  $('bPause').onclick = pause;
+
+  /* ---------- full screen ---------- */
+  // Uses the browser's real full screen where it exists (desktop, Android, iPad).
+  // Where it doesn't (iPhone Safari), the page still enlarges the game to fill the window.
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsBtns = document.querySelectorAll('.fsBtn');
+  function syncFs() {
+    const on = document.body.classList.contains('fs');
+    fsBtns.forEach(b => b.textContent = on ? 'Exit full screen' : 'Full screen');
+  }
+  async function setFs(on) {
+    document.body.classList.toggle('fs', on);
+    syncFs();
+    try {
+      const el = document.documentElement;
+      if (on && !fsEl()) {
+        if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        try { await screen.orientation.lock('landscape'); } catch (e) {}
+      } else if (!on && fsEl()) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
+    } catch (e) {}
+  }
+  fsBtns.forEach(b => b.addEventListener('click', () => setFs(!document.body.classList.contains('fs'))));
+  function onFsChange() {
+    if (!fsEl() && document.body.classList.contains('fs')) {
+      document.body.classList.remove('fs'); syncFs(); pause();
+    }
+  }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f' && e.target.tagName !== 'INPUT') setFs(!document.body.classList.contains('fs')); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   function pointerTo(e) {
@@ -353,9 +404,9 @@ kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba
       ctx.fillStyle = '#ffcc3d'; ctx.font = 'bold 26px ' + FONT;
       ctx.fillText(fmt(G.score), 20, 44);
       ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,243,228,.6)'; ctx.font = '14px ' + FONT;
-      ctx.fillText(G.level < LEVELS ? 'NEXT SPEED IN' : 'SURVIVE TO WIN', W - 20, 20);
+      ctx.fillText(G.level < LEVELS ? 'NEXT SPEED IN' : 'SURVIVE TO WIN', W - 70, 20);
       ctx.fillStyle = '#fff3e4'; ctx.font = 'bold 26px ' + FONT;
-      ctx.fillText(Math.ceil(LEVEL_TIME - G.levelT) + 's', W - 20, 44);
+      ctx.fillText(Math.ceil(LEVEL_TIME - G.levelT) + 's', W - 70, 44);
       ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,243,228,.6)'; ctx.font = '14px ' + FONT;
       ctx.fillText('SPEED ' + G.level + ' OF 10  ·  ' + fmt(pointsFor(G.level)) + ' PER HIT', W / 2, 20);
       for (let i = 0; i < LEVELS; i++) {
@@ -429,6 +480,8 @@ kbd{font:inherit;font-weight:700;padding:0 5px;border-radius:5px;background:rgba
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     update(dt);
+    const showPause = G.mode === 'play' || G.mode === 'ready';
+    if ($('bPause').hidden === showPause) $('bPause').hidden = !showPause;
     draw();
     requestAnimationFrame(frame);
   }

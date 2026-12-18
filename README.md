@@ -11,7 +11,8 @@ A paddle-and-ball arcade game that runs in any modern web browser. It has nothin
 
 - Move the paddle along the bottom with **← / →** or **A / D**, the **mouse**, or by **dragging a finger** on a phone or tablet.
 - Keep the ball off the floor. It bounces off the walls, the top and your paddle. If it reaches the bottom, the game is over.
-- **P** or **Space** pauses, and **M** turns the sound on or off.
+- **P**, **Space** or the **pause button** (top right) pauses, and **M** turns the sound on or off.
+- **Full screen:** tap **Full screen** on the menu or pause screen, or press **F**. On iPhone, Safari can't hide its own bars, so for true full screen tap **Share → Add to Home Screen** and launch the game from its icon.
 
 ## Speeds and scoring
 
